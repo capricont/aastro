@@ -4,6 +4,8 @@
 
 <h1 align="center">Aastro API Gateway</h1>
 
+<h3 align="center">One request. Many upstreams. One response.</h3>
+
 <p align="center">
   A lightweight, modular, high-performance <strong>API Gateway</strong> for modern microservices.<br/>
   Parallel fan-out, declarative response aggregation, and <code>.so</code> plugins, configured in YAML.
@@ -36,6 +38,10 @@
 One HTTP request in, several upstream calls out in parallel, one response back - merged,
 namespaced, or arrayed, with per-upstream timeouts, retries, and circuit breakers. Everything
 is described in a YAML file; no code is required to add a route.
+
+<p align="center">
+  <img src=".github/assets/request-flow.svg" width="760" alt="Aastro request flow: successful parallel requests, partial success with an unavailable upstream, and gateway failure."/>
+</p>
 
 ```yaml
 # aastro.yaml - a complete, minimal configuration
