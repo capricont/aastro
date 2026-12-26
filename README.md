@@ -1,18 +1,28 @@
-# Aastro API Gateway
+<p align="center">
+  <img src=".github/assets/aastro-astronaut.png" width="168" height="168" alt="Aastro Silverback Astronaut logo"/>
+</p>
 
-A lightweight, modular, high-performance **API Gateway** for modern microservices -
-parallel fan-out, declarative response aggregation, and `.so` plugins, configured in YAML.
+<h1 align="center">Aastro API Gateway</h1>
 
-[![Go Version](https://img.shields.io/github/go-mod/go-version/capricont/aastro)](https://golang.org)
-[![License](https://img.shields.io/github/license/capricont/aastro)](LICENSE)
-[![GitHub release](https://img.shields.io/github/v/release/capricont/aastro)](https://github.com/capricont/aastro/releases)
-[![Docker Pulls](https://img.shields.io/docker/pulls/capricont/aastro)](https://hub.docker.com/r/capricont/aastro)
-[![Coverage Status](https://coveralls.io/repos/github/capricont/aastro/badge.svg)](https://coveralls.io/github/capricont/aastro)
+<p align="center">
+  A lightweight, modular, high-performance <strong>API Gateway</strong> for modern microservices.<br/>
+  Parallel fan-out, declarative response aggregation, and <code>.so</code> plugins, configured in YAML.
+</p>
 
-**[Documentation](https://capricont.github.io/aastro-docs/)** ·
-[Configuration reference](sample.config.yaml) ·
-[Changelog](CHANGELOG.md) ·
-[Discussions](https://github.com/capricont/aastro/discussions)
+<p align="center">
+  <a href="https://golang.org"><img src="https://img.shields.io/github/go-mod/go-version/capricont/aastro?labelColor=141b27&amp;color=4f79af" alt="Go Version"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/capricont/aastro?labelColor=141b27&amp;color=4f79af" alt="License"/></a>
+  <a href="https://github.com/capricont/aastro/releases"><img src="https://img.shields.io/github/v/release/capricont/aastro?labelColor=141b27&amp;color=4f79af" alt="GitHub release"/></a>
+  <a href="https://hub.docker.com/r/capricont/aastro"><img src="https://img.shields.io/docker/pulls/capricont/aastro?labelColor=141b27&amp;color=4f79af" alt="Docker Pulls"/></a>
+  <a href="https://coveralls.io/github/capricont/aastro"><img src="https://coveralls.io/repos/github/capricont/aastro/badge.svg" alt="Coverage Status"/></a>
+</p>
+
+<p align="center">
+  <strong><a href="https://capricont.github.io/aastro-docs/">Documentation</a></strong> ·
+  <a href="sample.config.yaml">Configuration reference</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/capricont/aastro/discussions">Discussions</a>
+</p>
 
 > **Status: 0.x.** The gateway is used in real deployments and every release is documented,
 > but the configuration schema is still allowed to change in minor versions. Breaking changes
