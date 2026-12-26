@@ -1,6 +1,8 @@
 services:
   aastro:
-    image: capricont/aastro:0.13.0
+    build:
+      context: ../..
+      dockerfile: build/Dockerfile
     ports:
       - "127.0.0.1:7805:7805"
       - "127.0.0.1:7806:7806"

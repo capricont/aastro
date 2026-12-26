@@ -131,7 +131,7 @@ Run Aastro and two stub upstreams from the [fan-out example](examples/fanout):
 ```bash
 cd examples/fanout
 
-docker compose up -d --wait
+docker compose up -d --build --wait
 curl -i --retry 5 --retry-connrefused http://127.0.0.1:7805/api/customer
 
 docker compose stop orders
@@ -141,6 +141,9 @@ docker compose down
 ```
 
 Both requests return `200 OK`. The second contains the remaining fields and `Result-Partial: ?1`.
+
+See [more runnable examples](examples) for jq aggregation, Prometheus metrics and OTLP tracing,
+and JWT authentication with the built-in `auth` middleware.
 
 ### Docker
 

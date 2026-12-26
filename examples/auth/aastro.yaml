@@ -1,0 +1,24 @@
+version: 1
+
+gateway:
+  server:
+    port: 7805
+  admin:
+    port: 7806
+  routing:
+    flows:
+      - path: /api/private
+        method: GET
+        middlewares:
+          - name: auth
+            source: builtin
+            config:
+              alg: HS256
+              issuer: https://issuer.example.test
+              audience: aastro-example
+              hmac_secret: YWFzdHJvLWF1dGgtZXhhbXBsZS1rZXktMzItYnl0ZXMh
+        upstreams:
+          - name: private
+            hosts: http://upstream:8080
+            path: /response.json
+            timeout: 1s

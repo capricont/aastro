@@ -1,0 +1,32 @@
+version: 1
+
+gateway:
+  server:
+    port: 7805
+  admin:
+    port: 7806
+  routing:
+    flows:
+      - path: /api/customer
+        method: GET
+        aggregation:
+          strategy: jq
+          best_effort: true
+          expression: |
+            {
+              customer: .profile.name,
+              order_count: (
+                if has("orders") then (.orders.items | length)
+                else null
+                end
+              )
+            }
+        upstreams:
+          - name: profile
+            hosts: http://profile:8080
+            path: /response.json
+            timeout: 1s
+          - name: orders
+            hosts: http://orders:8080
+            path: /response.json
+            timeout: 1s
