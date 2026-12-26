@@ -3,7 +3,7 @@ module github.com/capricont/aastro
 go 1.26.12
 
 require (
-	github.com/brianvoe/gofakeit/v7 v7.18.11
+	github.com/brianvoe/gofakeit/v7 v7.19.0
 	github.com/creasty/defaults v1.11.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.1-0.20261018133412-04f7f55a7b5d
