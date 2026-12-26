@@ -17,7 +17,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `schema` in configuration renamed to `version`, and it should have the value "1" instead of "v1".
+- **Configuration compatibility:** Replace `schema: v1` with `version: 1` at the root of the configuration.
 
 ## [0.14.0] - 2026-12-18
 

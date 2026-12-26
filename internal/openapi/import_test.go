@@ -169,7 +169,7 @@ func TestToConfig(t *testing.T) {
 		t.Run("builds a single-upstream proxy flow from an operation", func(t *testing.T) {
 			cfg, warnings := importDoc(t, foreignDoc(), ImportOptions{})
 
-			assert.Equal(t, "v1", cfg.Version)
+			assert.Equal(t, "1", cfg.Version)
 			assert.Equal(t, "petstore", cfg.Gateway.Service.Name)
 			assert.Equal(t, defaultServerPort, cfg.Gateway.Server.Port)
 
@@ -328,7 +328,7 @@ func TestToConfig(t *testing.T) {
 
 		t.Run("warns when an aastroctl-generated document lacks per-operation extensions", func(t *testing.T) {
 			doc := foreign()
-			doc.XAastro = &RootExtension{Version: "v1", Generator: "aastroctl/0.7.0"}
+			doc.XAastro = &RootExtension{Version: "1", Generator: "aastroctl/0.7.0"}
 
 			_, warnings := importDoc(t, doc, ImportOptions{})
 

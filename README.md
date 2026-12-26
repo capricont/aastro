@@ -29,7 +29,7 @@ is described in a YAML file; no code is required to add a route.
 
 ```yaml
 # aastro.yaml - a complete, minimal configuration
-version: 1 
+version: 1
 
 gateway:
   server:

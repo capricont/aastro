@@ -429,7 +429,7 @@ func configVersion(doc *Document) string {
 		return doc.XAastro.Version
 	}
 
-	return "v1"
+	return "1"
 }
 
 func serviceName(doc *Document) string {
