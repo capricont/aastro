@@ -9,7 +9,7 @@
 # Policies live on dedicated flows, one concern each, so that e.g. tripping
 # the circuit breaker can't fail an unrelated status-code test that happens
 # to hit the same upstream.
-schema: v1
+version: 1
 debug: false
 
 gateway:
@@ -123,6 +123,24 @@ gateway:
             forward_queries: [ "*" ]
           - name: prefs
             hosts: {{.Prefs}}
+            path: /users/{id}
+            forward_params: [ "id" ]
+            forward_queries: [ "*" ]
+
+      - path: /jq/{id}
+        method: GET
+        aggregation:
+          strategy: jq
+          best_effort: true
+          expression: '{customer: .profile.name} + (if has("stats") then {post_count: .stats.posts} else {} end)'
+        upstreams:
+          - name: profile
+            hosts: {{.Profile}}
+            path: /users/{id}
+            forward_params: [ "id" ]
+            forward_queries: [ "*" ]
+          - name: stats
+            hosts: {{.Stats}}
             path: /users/{id}
             forward_params: [ "id" ]
             forward_queries: [ "*" ]

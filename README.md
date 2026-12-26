@@ -29,7 +29,7 @@ is described in a YAML file; no code is required to add a route.
 
 ```yaml
 # aastro.yaml - a complete, minimal configuration
-schema: v1
+version: 1 
 
 gateway:
   server:
@@ -53,18 +53,18 @@ gateway:
           - name: users
             hosts: https://users.internal
             path: /v1/users/{customer_id}
-            forward_params: ["customer_id"]
+            forward_params: [ "customer_id" ]
             timeout: 3s
 
           - name: orders
             hosts: https://orders.internal
             path: /v1/customers/{customer_id}/orders
-            forward_params: ["customer_id"]
+            forward_params: [ "customer_id" ]
             timeout: 2s
             policy:
               retry:
                 max_retries: 2
-                retry_on_statuses: [502, 503, 504]
+                retry_on_statuses: [ 502, 503, 504 ]
                 backoff_delay: 100ms
 ```
 
@@ -103,6 +103,12 @@ Content-Type: application/json; charset=utf-8
 ```
 
 Every configuration option, with comments, lives in [`sample.config.yaml`](sample.config.yaml).
+
+Use `strategy: jq` to shape a custom JSON response from named upstream bodies.
+For instance, `expression: '{customer: .profile.name, orders: .orders}'`
+selects the customer's name and includes the orders response. With `best_effort`,
+failed upstreams are absent from the input, and partial success still returns
+`200 OK` with `Result-Partial: ?1`.
 
 ---
 

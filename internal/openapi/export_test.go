@@ -48,7 +48,7 @@ func streamingFlow(path string) aastro.FlowConfig {
 
 func configWith(rateLimited bool, flows ...aastro.FlowConfig) aastro.Config {
 	return aastro.Config{
-		Schema: "v1",
+		Version: "v1",
 		Gateway: aastro.GatewayConfig{
 			Service: aastro.ServiceConfig{Name: "aastro"},
 			Routing: aastro.RoutingConfig{
@@ -112,7 +112,7 @@ func TestFromConfig_DocumentSkeleton(t *testing.T) {
 		doc, _ := generate(t, configWith(false, streamingFlow("/s")), Options{GeneratorVersion: "0.7.0"})
 
 		require.NotNil(t, doc.XAastro)
-		assert.Equal(t, "v1", doc.XAastro.Schema)
+		assert.Equal(t, "v1", doc.XAastro.Version)
 		assert.Equal(t, "aastroctl/0.7.0", doc.XAastro.Generator)
 	})
 

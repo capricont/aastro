@@ -11,7 +11,7 @@ import (
 
 func minimalValidConfig(flows ...FlowConfig) Config {
 	return Config{
-		Schema: "v1",
+		Version: "1",
 		Gateway: GatewayConfig{
 			Server:  ServerConfig{Port: 7805},
 			Admin:   AdminConfig{Port: 9090},

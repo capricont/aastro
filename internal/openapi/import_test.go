@@ -31,6 +31,15 @@ func assertWarningMatches(t *testing.T, warnings []Warning, match func(Warning) 
 
 func TestToConfig(t *testing.T) {
 	t.Run("round-trip with x-aastro extensions", func(t *testing.T) {
+		t.Run("preserves jq expression and partial response setting", func(t *testing.T) {
+			flow := mergeFlow("/summary", true, "", minimalUpstream("profile"), minimalUpstream("orders"))
+			flow.Aggregation.Strategy = "jq"
+			flow.Aggregation.Expression = `{customer: .profile.name}`
+			doc, _ := generate(t, configWith(false, flow), Options{Extensions: true})
+			cfg, _ := importDoc(t, doc, ImportOptions{})
+			assert.Equal(t, flow.Aggregation, cfg.Gateway.Routing.Flows[0].Aggregation)
+		})
+
 		t.Run("satisfies export compose import compose export fixpoint for middleware-free configs", func(t *testing.T) {
 			original := configWith(true,
 				mergeFlow("/api/v1/user/{id}", true, "prefer", func() aastro.UpstreamConfig {
@@ -160,7 +169,7 @@ func TestToConfig(t *testing.T) {
 		t.Run("builds a single-upstream proxy flow from an operation", func(t *testing.T) {
 			cfg, warnings := importDoc(t, foreignDoc(), ImportOptions{})
 
-			assert.Equal(t, "v1", cfg.Schema)
+			assert.Equal(t, "v1", cfg.Version)
 			assert.Equal(t, "petstore", cfg.Gateway.Service.Name)
 			assert.Equal(t, defaultServerPort, cfg.Gateway.Server.Port)
 
@@ -319,7 +328,7 @@ func TestToConfig(t *testing.T) {
 
 		t.Run("warns when an aastroctl-generated document lacks per-operation extensions", func(t *testing.T) {
 			doc := foreign()
-			doc.XAastro = &RootExtension{Schema: "v1", Generator: "aastroctl/0.7.0"}
+			doc.XAastro = &RootExtension{Version: "v1", Generator: "aastroctl/0.7.0"}
 
 			_, warnings := importDoc(t, doc, ImportOptions{})
 

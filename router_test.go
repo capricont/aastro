@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/capricont/aastro/sdk"
 )
@@ -396,4 +397,66 @@ func TestRouter_ComputeFingerprint(t *testing.T) {
 
 		assert.NotEqual(t, computeFingerprint(r2, "/u/{id}"), computeFingerprint(r1, "/u/{id}"))
 	})
+}
+
+func TestRouter_JQAggregation(t *testing.T) {
+	profile := okResponse(`{"id":9007199254740993,"name":"Ada"}`)
+	orders := okResponse(`{"items":[{"id":"o1"},{"id":"o2"}]}`)
+	unavailable := upstreamResponse{err: &upstreamError{kind: upstreamConnection, err: errors.New("unavailable")}}
+	expression := `{customer: .profile.name, id: .profile.id, order_count: (if has("orders") then (.orders.items | length) else null end)}`
+
+	for _, tc := range []struct {
+		name       string
+		responses  []upstreamResponse
+		bestEffort bool
+		status     int
+		partial    bool
+		body       string
+	}{
+		{"full result", []upstreamResponse{profile, orders}, true, http.StatusOK, false, `{"customer":"Ada","id":9007199254740993,"order_count":2}`},
+		{"partial result", []upstreamResponse{profile, unavailable}, true, http.StatusOK, true, `{"customer":"Ada","id":9007199254740993,"order_count":null}`},
+		{"malformed JSON is excluded", []upstreamResponse{profile, okResponse(`{} {}`)}, true, http.StatusOK, true, `{"customer":"Ada","id":9007199254740993,"order_count":null}`},
+		{"strict failure", []upstreamResponse{profile, unavailable}, false, http.StatusBadGateway, false, "UPSTREAM_UNAVAILABLE"},
+		{"all failed", []upstreamResponse{unavailable, unavailable}, true, http.StatusBadGateway, false, "UPSTREAM_UNAVAILABLE"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := jqTestConfig(expression, tc.bestEffort)
+			require.NoError(t, ValidateConfig(&cfg))
+
+			upstreams := mockUpstreams("profile", "orders")
+
+			agg, err := initAggregation(*cfg.Gateway.Routing.Flows[0].Aggregation, upstreams)
+			require.NoError(t, err)
+
+			r := newTestRouter(
+				[]flow{
+					{
+						path:        "/summary",
+						method:      http.MethodGet,
+						aggregation: agg,
+						upstreams:   upstreams,
+					},
+				},
+				&mockScatter{results: tc.responses}, &defaultAggregator{},
+			)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/summary", nil))
+			require.Equal(t, tc.status, rec.Code)
+
+			if tc.partial {
+				assert.Equal(t, "?1", rec.Header().Get("Result-Partial"))
+				assert.Contains(t, rec.Header().Values("Cache-Control"), "no-store")
+			} else {
+				assert.Empty(t, rec.Header().Get("Result-Partial"))
+			}
+
+			if tc.status == http.StatusOK {
+				assert.JSONEq(t, tc.body, rec.Body.String())
+				assert.Contains(t, rec.Body.String(), "9007199254740993")
+			} else {
+				assert.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
+				assert.Contains(t, rec.Body.String(), tc.body)
+			}
+		})
+	}
 }

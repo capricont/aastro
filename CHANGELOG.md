@@ -7,40 +7,66 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.15.0] - 2026-12-26
+
+### Added
+
+- `aggregation.strategy: jq` uses a jq expression to build a JSON response from upstream bodies keyed by name. With
+  `best_effort: true`, the expression receives only successful upstream responses. On partial success, the client
+  receives `200 OK` with `Result-Partial: ?1`.
+
+### Changed
+
+- `schema` in configuration renamed to `version`, and it should have the value "1" instead of "v1".
+
 ## [0.14.0] - 2026-12-18
 
 ### Changed
 
-- **Response compatibility:** Best-effort fan-out now returns `200 OK` with `Result-Partial: ?1` on partial success. Update clients that check for `206` or read `X-Partial-Errors`. The response body keeps its existing shape, and error codes are recorded in logs and traces.
-- **Configuration compatibility:** `forward_headers` rejects explicitly named hop-by-hop headers, regardless of case. The error identifies the upstream and header. Remove entries such as `Upgrade`, `TE`, or `Transfer-Encoding` before upgrading. Wildcards and prefix patterns remain valid and use the same runtime filter.
-- For requests from trusted proxies, client IP resolution now checks `Forwarded` (RFC 7239) first, then `X-Forwarded-For`, `X-Real-IP`, and the socket peer address (`RemoteAddr`).
+- **Response compatibility:** Best-effort fan-out now returns `200 OK` with `Result-Partial: ?1` on partial success.
+  Update clients that check for `206` or read `X-Partial-Errors`. The response body keeps its existing shape, and error
+  codes are recorded in logs and traces.
+- **Configuration compatibility:** `forward_headers` rejects explicitly named hop-by-hop headers, regardless of case.
+  The error identifies the upstream and header. Remove entries such as `Upgrade`, `TE`, or `Transfer-Encoding` before
+  upgrading. Wildcards and prefix patterns remain valid and use the same runtime filter.
+- For requests from trusted proxies, client IP resolution now checks `Forwarded` (RFC 7239) first, then
+  `X-Forwarded-For`, `X-Real-IP`, and the socket peer address (`RemoteAddr`).
 
 ### Fixed
 
-- Strip hop-by-hop headers and fields named in `Connection` in both directions, including streaming flows. For fan-out, filter each upstream response before merging headers. Handle `Content-Length` separately using the body sent on each connection.
-- Preserve `X-Forwarded-Proto: https` when a trusted reverse proxy terminates TLS and connects to Aastro over HTTP. Aastro checks the immediate peer against `trusted_proxies` and appends that peer's address to an existing `X-Forwarded-For` chain.
+- Strip hop-by-hop headers and fields named in `Connection` in both directions, including streaming flows. For fan-out,
+  filter each upstream response before merging headers. Handle `Content-Length` separately using the body sent on each
+  connection.
+- Preserve `X-Forwarded-Proto: https` when a trusted reverse proxy terminates TLS and connects to Aastro over HTTP.
+  Aastro checks the immediate peer against `trusted_proxies` and appends that peer's address to an existing
+  `X-Forwarded-For` chain.
 
 ## [0.13.0] - 2026-12-16
 
 ### Added
 
-- Added a Docker Compose demo with two upstreams. It shows a merged `200 OK` response and a `206 Partial Content` response with `X-Partial-Errors` after one upstream is stopped.
+- Added a Docker Compose demo with two upstreams. It shows a merged `200 OK` response and a `206 Partial Content`
+  response with `X-Partial-Errors` after one upstream is stopped.
 
 ### Changed
 
-- Updated the build to Go 1.26.12 for source builds, CI, and Docker images. Rebuild custom plugins and middlewares for this release using the matching toolchain and dependencies.
+- Updated the build to Go 1.26.12 for source builds, CI, and Docker images. Rebuild custom plugins and middlewares for
+  this release using the matching toolchain and dependencies.
 - Updated OpenTelemetry to 1.48.0, its Prometheus exporter to 0.70.0, and the JWT and JWK dependencies.
 
 ### Fixed
 
-- Corrected the README’s merge configuration and partial-response example. Integration tests now verify that merged `200` and `206` responses expose their fields at the top level.
+- Corrected the README’s merge configuration and partial-response example. Integration tests now verify that merged
+  `200` and `206` responses expose their fields at the top level.
 
 ## [0.12.0] - 2026-11-29
 
 ### Added
 
-- Added the ability to control the request body size limit. The configuration now allows for specifying the maximum permitted
-  body size, as well as a limit for buffering the body in memory; if this limit is exceeded, the body will be written to a  temporary file on disk.
+- Added the ability to control the request body size limit. The configuration now allows for specifying the maximum
+  permitted
+  body size, as well as a limit for buffering the body in memory; if this limit is exceeded, the body will be written to
+  a temporary file on disk.
 
 ## [0.11.1] - 2026-10-03
 
@@ -62,8 +88,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   are unaffected. `off` pins either side to HTTP/1.1 even when TLS is on - the escape hatch for a
   backend with a flaky HTTP/2 stack, or a quick killswitch on the data port (e.g. for HTTP/2 Rapid
   Reset-style concerns) without touching TLS config. `on` requires `tls.enabled` at the same scope
-  - the gateway has no cleartext HTTP/2 (h2c) support - and is rejected by config validation
-  otherwise.
+    - the gateway has no cleartext HTTP/2 (h2c) support - and is rejected by config validation
+      otherwise.
 
 ### Changed
 
@@ -108,32 +134,32 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - `aastroctl openapi import --mode envelope` renamed to `--mode proxy`, matching the response shape above; scaffolded
   (single-upstream) flows no longer get a meaningless `aggregation: {strategy: array}` block.
 - Internal: the several independent switch statements over the upstream error classification (retry eligibility,
-  circuit breaker signal, policy applicability, client error code) were consolidated into one table
-  (`kindTable` in `upstream_error.go`), checked exhaustive at startup. Not user-facing, but worth knowing if you're
+  circuit breaker signal, policy applicability, client error code) were consolidated into one table (`kindTable` in
+  `upstream_error.go`), checked exhaustive at startup. Not user-facing, but worth knowing if you're
   extending upstream error handling: add the new kind's row there rather than hunting down every switch.
 - **Breaking:** the `{"data": ..., "errors": ..., "meta": ...}` envelope is gone entirely, including for
   multi-upstream (aggregating) flows - a client no longer unwraps a gateway-specific shape to get at the payload:
-  - A full or partial (`206`, bestEffort) success returns the aggregated data itself as the body - exactly the
-    `merge`/`array`/`namespace` result, nothing wrapping it. Which upstreams failed on a partial success moves to
-    the `X-Partial-Errors` response header (one value per failure, e.g. `UPSTREAM_UNAVAILABLE`) instead of an
-    `errors` body field.
-  - A response with no data at all - every upstream failed, or the request was rejected before reaching one
-    (rate limit, payload too large, plugin failure, single-upstream gateway failure) - is now an
-    [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) Problem Details document (`application/problem+json`):
-    `{"type": "about:blank", "title", "status", "detail"?, "errors": [...]}`. `type` is always the literal
-    `"about:blank"` - RFC 9457's own placeholder for "no further-specific type" - never a real URI, deliberately:
-    a dereferencable type link is reconnaissance, since it names the gateway software fronting the request and
-    invites probing for what that implies about the backend. `errors` is the machine-readable discriminator instead
-    (always present, one entry per distinct underlying `ClientError` - more than one only for a multi-upstream
-    failure with several different causes); `title` is a human summary of the highest-priority one and may change
-    wording over time. `ClientResponse`/`ResponseMeta` are removed from the Go API; `WriteError` and the
-    OpenAPI-generated schemas both moved to `ProblemDetails`.
-  - Request correlation is unaffected by this - it was already carried solely by the `X-Request-ID` response
-    header, never duplicated into a body field.
+    - A full or partial (`206`, bestEffort) success returns the aggregated data itself as the body - exactly the
+      `merge`/`array`/`namespace` result, nothing wrapping it. Which upstreams failed on a partial success moves to
+      the `X-Partial-Errors` response header (one value per failure, e.g. `UPSTREAM_UNAVAILABLE`) instead of an
+      `errors` body field.
+    - A response with no data at all - every upstream failed, or the request was rejected before reaching one (rate
+      limit, payload too large, plugin failure, single-upstream gateway failure) - is now an
+      [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) Problem Details document (`application/problem+json`):
+      `{"type": "about:blank", "title", "status", "detail"?, "errors": [...]}`. `type` is always the literal
+      `"about:blank"` - RFC 9457's own placeholder for "no further-specific type" - never a real URI, deliberately:
+      a dereferencable type link is reconnaissance, since it names the gateway software fronting the request and
+      invites probing for what that implies about the backend. `errors` is the machine-readable discriminator instead
+      (always present, one entry per distinct underlying `ClientError` - more than one only for a multi-upstream
+      failure with several different causes); `title` is a human summary of the highest-priority one and may change
+      wording over time. `ClientResponse`/`ResponseMeta` are removed from the Go API; `WriteError` and the
+      OpenAPI-generated schemas both moved to `ProblemDetails`.
+    - Request correlation is unaffected by this - it was already carried solely by the `X-Request-ID` response
+      header, never duplicated into a body field.
 - **Breaking / security fix:** `builtin/middlewares/auth`'s default realm - sent in the `WWW-Authenticate` header on
   every `401` the gateway itself returns - changed from `"aastro"` to `"restricted"`. Scope note: this is about the
-  gateway's own runtime response to a client. OpenAPI export output and anything that only affects tracing/metrics
-  (e.g. `gateway.service.name`) are a separate concern, owned by whoever runs and publishes them - not touched here.
+  gateway's own runtime response to a client. OpenAPI export output and anything that only affects tracing/metrics (e.g.
+  `gateway.service.name`) are a separate concern, owned by whoever runs and publishes them - not touched here.
 
 ## [0.9.0] - 2026-08-09
 
@@ -217,8 +243,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   connections are unaffected. No configuration change is required - rotation
   works on the existing cert paths.
 
-  Directory-level watching handles both atomic file replacement on a host
-  (write-to-temp-then-rename) and Kubernetes secret mounts, where the projected
+  Directory-level watching handles both atomic file replacement on a host (write-to-temp-then-rename) and Kubernetes
+  secret mounts, where the projected
   files are updated via symlink swap rather than in-place writes. Certificate
   rotation through cert-manager, Vault Agent, or SPIFFE/SPIRE sidecars is now
   hands-off.
@@ -287,8 +313,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Admin endpoints moved to a top-level `admin` section.** Previously `server.admin_port`,
   `server.admin_bind_addr`, and `server.pprof` lived inside `server`. They are now grouped
-  under their own section, since admin is a separate listener with separate semantics
-  (never TLS-terminated, bound to localhost by default, distinct timeouts).
+  under their own section, since admin is a separate listener with separate semantics (never TLS-terminated, bound to
+  localhost by default, distinct timeouts).
 
 ```yaml
 # Before (0.3.x)
@@ -334,13 +360,12 @@ gateway:
   `admin.enable_pprof`. One fewer port to manage and to expose through network policy.
 
 - **Flow field `max_parallel_upstreams` renamed to `parallel_upstreams`.** Aligns docs
-  with actual behaviour and the code field name. Same semantics, same default
-  (`2 × NumCPU`).
+  with actual behaviour and the code field name. Same semantics, same default (`2 × NumCPU`).
 
 ### Added
 
-- **mTLS support, end-to-end.** Both the data port (inbound mTLS) and individual upstreams
-  (outbound mTLS) can now be configured with client certificate authentication, custom CA
+- **mTLS support, end-to-end.** Both the data port (inbound mTLS) and individual upstreams (outbound mTLS) can now be
+  configured with client certificate authentication, custom CA
   bundles, configurable minimum TLS version (1.2 or 1.3), and SNI override.
 
 ```yaml

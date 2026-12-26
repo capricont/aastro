@@ -342,7 +342,7 @@ func (r *Router) buildProxyResponse(ctx context.Context, resp upstreamResponse, 
 }
 
 func (r *Router) buildResponse(ctx context.Context, upstreamResponses []upstreamResponse, f *flow, log *zap.Logger) *http.Response {
-	aggregated := r.aggregator.aggregate(f.upstreams, upstreamResponses, f.aggregation, log.Named("aggregated"))
+	aggregated := r.aggregator.aggregate(ctx, f.upstreams, upstreamResponses, f.aggregation, log.Named("aggregated"))
 
 	headers := aggregated.headers
 	if headers == nil {
@@ -397,7 +397,7 @@ func (r *Router) buildResponse(ctx context.Context, upstreamResponses []upstream
 // buildResponseBody sets the outgoing Content-Type on headers and returns
 // the body. A full failure (no upstream produced anything) is reported as
 // an RFC 9457 Problem Details document; a full or partial success returns
-// the aggregated data with the same shape either way.
+// the aggregation result directly.
 func (r *Router) buildResponseBody(headers http.Header, aggregated aggregatedResponse, status int) []byte {
 	// RFC 9110
 	if status == http.StatusNoContent || status == http.StatusNotModified {

@@ -1,25 +1,24 @@
 package aastro
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/goccy/go-json"
+	"github.com/itchyny/gojq"
 	"go.uber.org/zap"
 )
 
-type aggregatedResponse struct {
-	data    json.RawMessage
-	headers http.Header
-	errors  []ClientError
-	status  int
-	partial bool
-}
-
-type aggregator interface {
-	aggregate(upstreams []upstream, responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse
-}
-
-type defaultAggregator struct{}
+const (
+	jqExecutionTimeout = time.Second
+	jqMaxResultSize    = 16 << 20
+)
 
 var (
 	respInternalError = aggregatedResponse{
@@ -31,23 +30,40 @@ var (
 	}
 )
 
+type aggregatedResponse struct {
+	data    json.RawMessage
+	headers http.Header
+	errors  []ClientError
+	status  int
+	partial bool
+}
+
+type aggregator interface {
+	aggregate(ctx context.Context, upstreams []upstream, responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse
+}
+
+type defaultAggregator struct{}
+
 // aggregate combines multiple upstream responses based on the flow's strategy,
 // by merging JSON objects ("merge"), creating a JSON array ("array"), or
-// namespacing each upstream under its name ("namespace"). Upstream errors
+// namespacing each upstream under its name ("namespace"), or evaluating a jq
+// expression. Upstream errors
 // respect bestEffort: partial results may be returned if allowed, otherwise
 // a single error response is returned.
 //
 // aggregate is only ever called for flows with more than one upstream - a
 // single-upstream flow is proxied directly by Router.buildProxyResponse and
 // never reaches the aggregator (see router.go).
-func (a *defaultAggregator) aggregate(upstreams []upstream, responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse {
+func (a *defaultAggregator) aggregate(ctx context.Context, upstreams []upstream, responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse {
 	switch agg.strategy {
 	case strategyMerge:
-		return a.merged(responses, agg, log)
+		return a.merge(responses, agg, log)
 	case strategyArray:
-		return a.arrayed(responses, agg, log)
+		return a.array(responses, agg, log)
 	case strategyNamespace:
-		return a.namespaced(upstreams, responses, agg, log)
+		return a.namespace(upstreams, responses, agg, log)
+	case strategyJQ:
+		return a.jq(ctx, upstreams, responses, agg, log)
 	default:
 		log.Error("unknown aggregation strategy", zap.String("strategy", agg.strategy.String()))
 		return aggregatedResponse{}
@@ -60,7 +76,7 @@ type field struct {
 	owner int // upstream index, used by conflictPolicyPrefer.
 }
 
-func (a *defaultAggregator) merged(responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse {
+func (a *defaultAggregator) merge(responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse {
 	fields, aggErrors, hasSuccessful, early := a.collectFields(responses, agg, log)
 	if early != nil {
 		return *early
@@ -172,7 +188,7 @@ func (a *defaultAggregator) applyConflictPolicy(fields map[string]field, k strin
 	return nil
 }
 
-func (a *defaultAggregator) arrayed(responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse {
+func (a *defaultAggregator) array(responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse {
 	var (
 		arr           []json.RawMessage
 		aggErrors     []ClientError
@@ -219,7 +235,7 @@ func (a *defaultAggregator) arrayed(responses []upstreamResponse, agg aggregatio
 	}
 }
 
-func (a *defaultAggregator) namespaced(upstreams []upstream, responses []upstreamResponse, agg aggregation, _ *zap.Logger) aggregatedResponse {
+func (a *defaultAggregator) namespace(upstreams []upstream, responses []upstreamResponse, agg aggregation, _ *zap.Logger) aggregatedResponse {
 	result := make(map[string]json.RawMessage, len(responses))
 
 	var (
@@ -277,6 +293,120 @@ func (a *defaultAggregator) collectErrors(responses []upstreamResponse) []Client
 	}
 
 	return errs
+}
+
+func (*defaultAggregator) jq(ctx context.Context, upstreams []upstream, responses []upstreamResponse, agg aggregation, log *zap.Logger) aggregatedResponse {
+	var (
+		input      = make(map[string]any, len(responses))
+		successful = make([]upstreamResponse, 0, len(responses))
+
+		aggErrors []ClientError
+	)
+
+	for i, resp := range responses {
+		if resp.err != nil {
+			aggErrors = append(aggErrors, mapUpstreamError(resp.err))
+			continue
+		}
+
+		value, err := decodeJQInput(resp.body)
+		if err != nil {
+			log.Warn("invalid JSON for jq aggregation", zap.String("upstream", upstreams[i].name()))
+			aggErrors = append(aggErrors, ClientErrUpstreamMalformed)
+
+			continue
+		}
+
+		input[upstreams[i].name()] = value
+		successful = append(successful, resp)
+	}
+
+	if len(successful) == 0 || (!agg.bestEffort && len(aggErrors) > 0) {
+		var status int
+
+		if !slices.Contains(aggErrors, ClientErrUpstreamMalformed) {
+			status = sharedFailureStatus(responses)
+		}
+
+		return aggregatedResponse{status: status, errors: dedupeErrors(aggErrors)}
+	}
+
+	data, err := evalJQ(ctx, agg.jqCode, input)
+	if err != nil {
+		log.Error("jq aggregation failed", zap.Error(err))
+		return respInternalError
+	}
+
+	return aggregatedResponse{
+		data:    data,
+		headers: mergeSuccessfulHeaders(successful),
+		errors:  dedupeErrors(aggErrors),
+		partial: len(aggErrors) > 0,
+	}
+}
+
+func decodeJQInput(body []byte) (any, error) {
+	if len(body) == 0 {
+		body = []byte("null")
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return nil, errors.New("expected a single JSON value")
+	}
+
+	return value, nil
+}
+
+func evalJQ(ctx context.Context, code *gojq.Code, input map[string]any) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, jqExecutionTimeout)
+	defer cancel()
+
+	iter := code.RunWithContext(ctx, input)
+
+	value, hasValue := iter.Next()
+	if !hasValue {
+		return nil, errors.New("jq expression produced no result")
+	}
+
+	if err, ok := value.(error); ok {
+		return nil, jqEvaluationError(err)
+	}
+
+	if next, hasMore := iter.Next(); hasMore {
+		if err, ok := next.(error); ok {
+			return nil, jqEvaluationError(err)
+		}
+
+		return nil, errors.New("jq expression produced more than one result")
+	}
+
+	data, err := gojq.Marshal(value)
+	if err != nil {
+		return nil, jqEvaluationError(err)
+	}
+
+	if len(data) > jqMaxResultSize {
+		return nil, errors.New("jq result exceeds 16 MiB")
+	}
+
+	return data, nil
+}
+
+func jqEvaluationError(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return err
+	}
+
+	// jq errors can contain arbitrary values from an upstream response
+	return fmt.Errorf("jq evaluation failed (%T)", err)
 }
 
 func mergeSuccessfulHeaders(responses []upstreamResponse) http.Header {

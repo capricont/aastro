@@ -70,7 +70,7 @@ func FromConfig(cfg aastro.Config, opts Options) (*Document, []Warning, error) {
 		},
 		Paths: make(map[string]*PathItem, len(cfg.Gateway.Routing.Flows)),
 		XAastro: &RootExtension{
-			Schema:    cfg.Schema,
+			Version:   cfg.Version,
 			Generator: "aastroctl/" + coalesce(opts.GeneratorVersion, "dev"),
 		},
 	}
@@ -397,7 +397,7 @@ func hasRequestBody(method string) bool {
 func aggregateResponses(f aastro.FlowConfig, rateLimited bool) map[string]*Response {
 	rs := map[string]*Response{
 		"200": {
-			Description: "Aggregated upstream data (`merge`/`array`/`namespace`), with no gateway wrapper.",
+			Description: "Aggregated upstream data (`merge`/`array`/`namespace`/`jq`), with no gateway wrapper.",
 			Headers:     stdHeaders(),
 			Content:     map[string]MediaType{"application/json": {}},
 		},
@@ -409,8 +409,8 @@ func aggregateResponses(f aastro.FlowConfig, rateLimited bool) map[string]*Respo
 	if f.Aggregation != nil {
 		if f.Aggregation.BestEffort && len(f.Upstreams) > 1 {
 			success := rs["200"]
-			success.Description += " When some upstreams fail, the body uses the same format with data from the " +
-				"successful upstreams and `Result-Partial: ?1` marks the partial result."
+			success.Description += " When some upstreams fail, the body is derived from the successful upstreams and " +
+				"`Result-Partial: ?1` marks the partial result."
 			success.Headers["Result-Partial"] = &Header{
 				Description: "Present only on partial success. `?1` is the RFC 9651 wire encoding of Boolean true.",
 				Schema:      &Schema{Type: "string", Enum: []string{"?1"}},
@@ -611,6 +611,7 @@ func flowExtension(f aastro.FlowConfig) *FlowExtension {
 		agg := &AggregationExtension{
 			Strategy:   f.Aggregation.Strategy,
 			BestEffort: f.Aggregation.BestEffort,
+			Expression: f.Aggregation.Expression,
 		}
 
 		if f.Aggregation.OnConflict != nil {

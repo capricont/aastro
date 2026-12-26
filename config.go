@@ -12,11 +12,12 @@ import (
 
 	"github.com/creasty/defaults"
 	"github.com/go-playground/validator/v10"
+	"github.com/itchyny/gojq"
 	"gopkg.in/yaml.v3"
 )
 
 type Config struct {
-	Schema  string        `yaml:"schema" validate:"required,oneof=v1"`
+	Version string        `yaml:"version" validate:"required,oneof=1"`
 	Debug   bool          `yaml:"debug"`
 	Gateway GatewayConfig `yaml:"gateway" validate:"required"`
 }
@@ -143,8 +144,10 @@ type RequestBodyConfig struct {
 
 type AggregationConfig struct {
 	BestEffort bool              `yaml:"best_effort"`
-	Strategy   string            `yaml:"strategy"    validate:"required,oneof=array merge namespace"`
+	Strategy   string            `yaml:"strategy"    validate:"required,oneof=array merge namespace jq"`
 	OnConflict *OnConflictConfig `yaml:"on_conflict" validate:"required_if=Strategy merge"`
+	Expression string            `yaml:"expression,omitempty" validate:"required_if=Strategy jq,excluded_unless=Strategy jq"`
+	jqCode     *gojq.Code
 }
 
 type OnConflictConfig struct {
@@ -360,6 +363,12 @@ func validateFlows(cfg Config) error {
 			return fmt.Errorf("flow %q: aggregation is required for flows with more than one upstream", f.Path)
 		}
 
+		if f.Aggregation != nil && f.Aggregation.Strategy == strategyJQ.String() {
+			if err := validateJQAggregation(f); err != nil {
+				return fmt.Errorf("flow %q: %w", f.Path, err)
+			}
+		}
+
 		if f.RequestBody.MemoryLimit > 0 && f.RequestBody.MemoryLimit >= f.RequestBody.MaxSize {
 			return fmt.Errorf("flow %q: request_body.memory_limit must be lower than request_body.max_size", f.Path)
 		}
@@ -426,6 +435,32 @@ func validateUpstreamParams(u UpstreamConfig, flowParams map[string]struct{}, fl
 			)
 		}
 	}
+
+	return nil
+}
+
+func validateJQAggregation(f FlowConfig) error {
+	names := make(map[string]struct{}, len(f.Upstreams))
+
+	for _, u := range f.Upstreams {
+		if _, exists := names[u.Name]; exists {
+			return fmt.Errorf("jq aggregation requires unique upstream names: duplicate %q", u.Name)
+		}
+
+		names[u.Name] = struct{}{}
+	}
+
+	query, err := gojq.Parse(f.Aggregation.Expression)
+	if err != nil {
+		return fmt.Errorf("parse aggregation.expression: %w", err)
+	}
+
+	code, err := gojq.Compile(query)
+	if err != nil {
+		return fmt.Errorf("compile aggregation.expression: %w", err)
+	}
+
+	f.Aggregation.jqCode = code
 
 	return nil
 }

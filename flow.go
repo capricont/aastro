@@ -3,6 +3,8 @@ package aastro
 import (
 	"time"
 
+	"github.com/itchyny/gojq"
+
 	"github.com/capricont/aastro/sdk"
 )
 
@@ -40,6 +42,7 @@ type aggregation struct {
 	strategy          aggregationStrategy
 	conflictPolicy    conflictPolicy // Conflict policy be set only for 'merge' aggregation strategy.
 	preferredUpstream int            // Preferred upstream used only for 'prefer' conflict policy.
+	jqCode            *gojq.Code
 }
 
 type aggregationStrategy string
@@ -48,6 +51,7 @@ const (
 	strategyMerge     aggregationStrategy = "merge"
 	strategyArray     aggregationStrategy = "array"
 	strategyNamespace aggregationStrategy = "namespace"
+	strategyJQ        aggregationStrategy = "jq"
 )
 
 func (s aggregationStrategy) String() string {

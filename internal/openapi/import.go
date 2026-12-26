@@ -117,7 +117,7 @@ func ToConfig(doc *Document, opts ImportOptions) (aastro.Config, []Warning, erro
 	}
 
 	cfg := aastro.Config{
-		Schema: schemaVersion(doc),
+		Version: configVersion(doc),
 		Gateway: aastro.GatewayConfig{
 			Service: aastro.ServiceConfig{Name: serviceName(doc)},
 			Server:  aastro.ServerConfig{Port: intOr(opts.ServerPort, defaultServerPort)},
@@ -263,6 +263,7 @@ func reconstructAggregation(ext *AggregationExtension) *aastro.AggregationConfig
 	agg := &aastro.AggregationConfig{
 		Strategy:   ext.Strategy,
 		BestEffort: ext.BestEffort,
+		Expression: ext.Expression,
 	}
 
 	if ext.OnConflict != nil {
@@ -423,9 +424,9 @@ func sortedPaths(paths map[string]*PathItem) []string {
 	return out
 }
 
-func schemaVersion(doc *Document) string {
-	if doc.XAastro != nil && doc.XAastro.Schema != "" {
-		return doc.XAastro.Schema
+func configVersion(doc *Document) string {
+	if doc.XAastro != nil && doc.XAastro.Version != "" {
+		return doc.XAastro.Version
 	}
 
 	return "v1"

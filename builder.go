@@ -265,6 +265,7 @@ func initAggregation(cfg AggregationConfig, upstreams []upstream) (aggregation, 
 		strategy:          aggregationStrategy(cfg.Strategy),
 		conflictPolicy:    conflictPolicyOverwrite, // default, value used only for merge strategy
 		preferredUpstream: -1,                      // default, value used only for merge strategy
+		jqCode:            cfg.jqCode,
 	}
 
 	if agg.strategy != strategyMerge {

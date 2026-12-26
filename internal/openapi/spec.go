@@ -105,7 +105,7 @@ type SecurityScheme struct {
 }
 
 type RootExtension struct {
-	Schema    string `yaml:"schema"    json:"schema"` // aastro config schema version, e.g. "v1"
+	Version   string `yaml:"version" json:"version"` // aastro config version, e.g. "1"
 	Generator string `yaml:"generator" json:"generator"`
 }
 
@@ -121,6 +121,7 @@ type AggregationExtension struct {
 	Strategy   string               `yaml:"strategy"              json:"strategy"`
 	BestEffort bool                 `yaml:"best_effort,omitempty" json:"best_effort,omitempty"`
 	OnConflict *OnConflictExtension `yaml:"on_conflict,omitempty" json:"on_conflict,omitempty"`
+	Expression string               `yaml:"expression,omitempty"  json:"expression,omitempty"`
 }
 
 type OnConflictExtension struct {

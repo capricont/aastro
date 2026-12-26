@@ -34,6 +34,32 @@ func TestMerge(t *testing.T) {
 	})
 }
 
+func TestJQ(t *testing.T) {
+	t.Parallel()
+
+	runCases(t, []tc{
+		{
+			name: "transforms both responses",
+			path: "/jq/1",
+			want: expect{
+				status: http.StatusOK,
+				header: h{"Result-Partial": absent},
+				json:   j{"customer": "Alice Novak", "post_count": "142"},
+			},
+		},
+		{
+			name: "failed upstream is absent from the jq input",
+			path: "/jq/1?stats_status=500",
+			want: expect{
+				status: http.StatusOK,
+				header: h{"Result-Partial": "?1", "Cache-Control": "no-store"},
+				json:   j{"customer": "Alice Novak"},
+				noJSON: []string{"post_count", "errors"},
+			},
+		},
+	})
+}
+
 func TestArray(t *testing.T) {
 	t.Parallel()
 
