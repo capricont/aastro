@@ -12,7 +12,7 @@ BUILD_DATE := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.buildDate=$(BUILD_DATE)
 
-.PHONY: all build aastro aastroctl plugins clean lint test test-integration
+.PHONY: all build aastro aastroctl plugins clean lint test test-integration bench
 
 all: clean build plugins
 
@@ -55,3 +55,6 @@ test:
 # Runs the gateway in-process against stub upstreams, see integration/.
 test-integration:
 	go test -tags integration -race -count=1 ./integration/...
+
+bench:
+	go test -run '^$$' -bench . -benchmem ./...
